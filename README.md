@@ -79,6 +79,18 @@ flutter pub get
 flutter run
 ```
 
+### Иконка Android
+
+Исходное изображение иконки находится в `assets/tesis.png`. Чтобы заменить его:
+
+1. Поместите квадратное PNG-изображение в `assets/` (например, `assets/my_icon.png`).
+2. В `pubspec.yaml` измените `image_path` в секции `flutter_launcher_icons` на путь к этому файлу.
+3. Из корня проекта запустите `dart run flutter_launcher_icons`.
+4. Пересоберите и установите приложение: `flutter run` или `flutter build apk`.
+
+Генератор обновит Android-иконки в `android/app/src/main/res/`. Настройка сейчас
+включена только для Android.
+
 Для проверки кода и запуска тестов:
 
 ```bash

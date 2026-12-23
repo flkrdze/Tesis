@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:whisper_ggml/whisper_ggml.dart';
 import 'package:meeting_ai/meeting_note_store.dart';
@@ -394,6 +395,45 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _pickAndTranscribeAudio() async {
+    if (_isBusy || _isTranscribing || _isRecording) return;
+
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'wav',
+          'mp3',
+          'm4a',
+          'aac',
+          'ogg',
+          'flac',
+          'opus',
+          'webm',
+          'mp4',
+        ],
+      );
+
+      if (!mounted || file == null) return;
+
+      final path = file.path;
+      if (path == null || path.isEmpty) {
+        throw Exception('Не удалось получить путь к выбранному аудиофайлу.');
+      }
+
+      final notificationsAllowed = await _startBackgroundProcessing();
+      await _transcribeRecording(
+        File(path),
+        notificationsAllowed: notificationsAllowed,
+        deleteAudioAfterSuccess: false,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Не удалось загрузить аудиофайл: $e');
+      }
+    }
+  }
+
   Future<WhisperTranscribeResponse?> _transcribeTemporaryCopy(
     File audioFile,
     WhisperModel model,
@@ -425,6 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _transcribeRecording(
     File audioFile, {
     required bool notificationsAllowed,
+    bool deleteAudioAfterSuccess = true,
   }) async {
     if (_isRecording || _isTranscribing) return;
 
@@ -555,7 +596,7 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
       try {
-        if (await audioFile.exists()) {
+        if (deleteAudioAfterSuccess && await audioFile.exists()) {
           await audioFile.delete();
         }
       } catch (e) {
@@ -858,6 +899,16 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icon(_isRecording ? Icons.stop : Icons.mic),
               label: Text(_isRecording ? 'Остановить запись' : 'Начать запись'),
             ),
+            if (!_isRecording) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _isBusy || _isTranscribing
+                    ? null
+                    : _pickAndTranscribeAudio,
+                icon: const Icon(Icons.upload_file_outlined),
+                label: const Text('Загрузить аудиофайл'),
+              ),
+            ],
             if (_isTranscribing) ...[
               const SizedBox(height: 16),
               LinearProgressIndicator(value: _modelDownloadProgress),
